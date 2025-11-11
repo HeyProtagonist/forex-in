@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Forex Markup Calculator</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        padding: 1rem;
+        background: #fafafa;
+        color: #222;
+        display: flex;
+        justify-content: center;
+      }
+      .card {
+        background: #fff;
+        width: 100%;
+        max-width: 420px;
+        border-radius: 12px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        text-align: center;
+        margin-bottom: 1rem;
+      }
+      label {
+        display: block;
+        font-weight: 500;
+        margin: 0.5rem 0 0.25rem;
+      }
+      input {
+        width: 100%;
+        padding: 0.6rem;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 1rem;
+      }
+      .rate-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 0.25rem;
+      }
+      .edit-btn {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 1rem;
+        color: #555;
+      }
+      .result {
+        margin-top: 1rem;
+        background: #f5f5f5;
+        border-radius: 8px;
+        padding: 0.8rem;
+        line-height: 1.5;
+        font-size: 0.95rem;
+      }
+      .highlight {
+        font-weight: 600;
+      }
+      @media (max-width: 480px) {
+        body {
+          padding: 0.5rem;
+        }
+        .card {
+          padding: 1rem;
+        }
+      }
+      /* Dark theme */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #181a1b;
+          color: #eee;
+        }
+        .card {
+          background: #23272b;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+        input {
+          background: #23272b;
+          color: #eee;
+          border: 1px solid #444;
+        }
+        .result {
+          background: #23272b;
+          color: #eee;
+        }
+        .edit-btn {
+          color: #bbb;
+        }
+      }
+      /* Optional: Light theme override (for completeness) */
+      @media (prefers-color-scheme: light) {
+        body {
+          background: #fafafa;
+          color: #222;
+        }
+        .card {
+          background: #fff;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        }
+        input {
+          background: #fff;
+          color: #222;
+          border: 1px solid #ccc;
+        }
+        .result {
+          background: #f5f5f5;
+          color: #222;
+        }
+        .edit-btn {
+          color: #555;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Forex Markup Calculator</h1>
+
+      <label>Amount (USD)</label>
+      <input type="number" id="usd" value="5" step="0.01" />
+
+      <label>USD → INR Rate</label>
+      <input
+        type="number"
+        id="rate"
+        value=""
+        step="0.01"
+        placeholder="Fetching..."
+      />
+
+      <div class="rate-row">
+        <label>Markup (%)</label>
+        <input type="number" id="markup" value="3.5" step="0.1" readonly />
+        <button class="edit-btn" onclick="toggleEdit('markup', this)">
+          ✏️
+        </button>
+      </div>
+
+      <div class="rate-row">
+        <label>GST (%)</label>
+        <input type="number" id="gst" value="18" step="0.1" readonly />
+        <button class="edit-btn" onclick="toggleEdit('gst', this)">✏️</button>
+      </div>
+
+      <div class="result" id="result"></div>
+    </div>
+
+    <script>
+      const usd = document.getElementById("usd");
+      const rate = document.getElementById("rate");
+      const markup = document.getElementById("markup");
+      const gst = document.getElementById("gst");
+      const result = document.getElementById("result");
+
+      // Fetch USD→INR rate once when page loads
+      async function fetchRate() {
+        rate.value = "";
+        rate.placeholder = "Fetching...";
+        rate.disabled = true;
+        try {
+          const res = await fetch(
+            "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/inr.json"
+          );
+          const data = await res.json();
+          if (data?.inr?.usd) {
+            rate.value = (1 / Number(data.inr.usd)).toFixed(2);
+            rate.placeholder = "";
+          }
+        } catch (err) {
+          rate.placeholder = "Failed to fetch";
+        } finally {
+          rate.disabled = false;
+          calculate();
+        }
+      }
+
+      function toggleEdit(id, btn) {
+        const input = document.getElementById(id);
+        input.readOnly = !input.readOnly;
+        input.style.borderColor = input.readOnly ? "#ccc" : "#0077ff";
+        btn.textContent = input.readOnly ? "✏️" : "✔️";
+        if (input.readOnly) calculate();
+      }
+
+      function calculate() {
+        const usdAmt = parseFloat(usd.value) || 0;
+        const rateVal = parseFloat(rate.value) || 0;
+        const markupPct = parseFloat(markup.value) || 0;
+        const gstPct = parseFloat(gst.value) || 0;
+
+        const baseInr = usdAmt * rateVal;
+        const markupInr = baseInr * (markupPct / 100);
+        const gstInr = markupInr * (gstPct / 100);
+        const totalInr = baseInr + markupInr + gstInr;
+
+        result.innerHTML = `
+      <div>Base: <span class="highlight">₹${baseInr.toFixed(2)}</span></div>
+      <div>+ Markup (${markupPct}%): <span class="highlight">₹${markupInr.toFixed(
+          2
+        )}</span></div>
+      <div>+ GST (${gstPct}% of markup): <span class="highlight">₹${gstInr.toFixed(
+          2
+        )}</span></div>
+      <hr/>
+      <div>Total: <span class="highlight">₹${totalInr.toFixed(2)}</span></div>
+    `;
+      }
+
+      [usd, rate, markup, gst].forEach((el) =>
+        el.addEventListener("input", calculate)
+      );
+
+      // Run once on load
+      window.addEventListener("DOMContentLoaded", () => {
+        calculate();
+        fetchRate(); // fetch live USD→INR rate only once per load
+      });
+    </script>
+  </body>
+</html>
